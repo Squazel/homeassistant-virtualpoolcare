@@ -35,18 +35,18 @@ git clone https://github.com/Squazel/homeassistant-virtualpoolcare.git homeassis
 
 ## Configuration
 
-Add the following to your `configuration.yaml`:
+1. Open **Settings → Devices & services**.
+2. Select **Add Integration** and search for **VirtualPoolCare**.
+3. Enter your VirtualPoolCare email, password, and update interval.
 
-```yaml
-sensor:
-  - platform: virtualpoolcare
-    email: "your_email@example.com"       # Required: Your VirtualPoolCare login email
-    password: "your_password"             # Required: Your VirtualPoolCare password
-    update_interval_hours: 4              # Optional: How often to fetch data (default: 6 hours)
-    api_timeout_seconds: 25               # Optional: Network timeout (default: 20s, only change if needed)
-```
+### Migrating from YAML
 
-**3.** Restart Home Assistant again.
+YAML configuration is no longer supported. Existing YAML users should first add
+VirtualPoolCare through the UI, confirm the sensors appear under the new config
+entry, and then remove the `sensor: - platform: virtualpoolcare` block from
+`configuration.yaml`. Restart Home Assistant after removing the block. The
+sensors retain their existing IDs because their unique IDs are based on the
+device serial and metric.
 
 ## Example Entities
 
@@ -65,11 +65,10 @@ Where `0A2B3C4D` is your Blue Riiot device serial number.
 | email | string | - | **Yes** | Your VirtualPoolCare.io login email |
 | password | string | - | **Yes** | Your VirtualPoolCare.io login password |
 | update_interval_hours | number | 6 | No | How often (in hours) to fetch data from VirtualPoolCare |
-| api_timeout_seconds | number | 20 | No | Network timeout for API calls (prevents indefinite hangs) |
 
 ## Security Note
 
-⚠️ **Important**: Your VirtualPoolCare credentials will be stored in your `configuration.yaml` file. Make sure this file is properly secured and not accessible to unauthorized users.
+⚠️ **Important**: Your VirtualPoolCare credentials are stored in Home Assistant's config-entry storage. Restrict access to your Home Assistant configuration directory and backups.
 
 ## Development & Testing
 
