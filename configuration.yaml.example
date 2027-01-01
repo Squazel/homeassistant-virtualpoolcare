@@ -1,5 +1,2 @@
-sensor:
-  - platform: virtualpoolcare
-    email: "your_email@example.com"       # Required: Your VirtualPoolCare login email
-    password: "your_password"             # Required: Your VirtualPoolCare password
-    update_interval_hours: 4              # Optional: How often to fetch data (default: 6 hours)
+# VirtualPoolCare is configured through Settings > Devices & services > Add Integration.
+# YAML configuration is no longer supported.
