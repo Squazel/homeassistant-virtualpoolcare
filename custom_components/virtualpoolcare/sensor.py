@@ -6,22 +6,13 @@ from homeassistant.components.sensor import SensorEntity, SensorStateClass
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util import dt as dt_util
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN, SCAN_INTERVAL_HOURS
+from .const import DOMAIN
 from .virtualpoolcare_core import VirtualPoolCareAPI, VirtualPoolCareSensorData
 
 _LOGGER = logging.getLogger(__name__)
-
-# TODO: Implement config flow for UI wizard setup
-# This would involve:
-# 1. Creating config_flow.py with user input forms
-# 2. Adding strings.json for UI text
-# 3. Adding translations for multiple languages
-# 4. Moving from YAML configuration to config entries
-# This would make the integration appear in the Integrations UI as a first-class citizen
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -70,94 +61,14 @@ async def async_setup_entry(
     
     # Add entities without blocking on data
     async_add_entities(entities, update_before_add=False)
-    
+
+    # Store config-entry entities for dynamic deduplication
+    hass.data.setdefault(f"{DOMAIN}_entities", []).extend(entities)
+
     # Register a listener to add additional entities when data arrives
     coordinator.async_add_listener(
         lambda: _add_new_virtualpoolcare_entities(hass, coordinator, async_add_entities, device_serial)
     )
-
-# Keep existing async_setup_platform for YAML compatibility
-async def async_setup_platform(
-    hass: HomeAssistant,
-    config: ConfigType,
-    async_add_entities: AddEntitiesCallback,
-    discovery_info: DiscoveryInfoType | None = None,
-) -> None:
-    """Set up the sensor platform via YAML."""
-    _LOGGER.debug("VirtualPoolCare: Starting platform setup")
-    
-    # Get configuration values
-    email = config.get("email")
-    password = config.get("password")
-    interval_hrs = config.get("update_interval_hours", SCAN_INTERVAL_HOURS)
-    timeout = config.get("api_timeout_seconds", 20)
-    
-    _LOGGER.debug("VirtualPoolCare: Config - email: %s, interval_hrs: %s", email[:5] + "***" if email else None, interval_hrs)
-    
-    # Validate required configuration
-    if not email or not password:
-        _LOGGER.error("VirtualPoolCare: email and password are required in configuration")
-        return
-    
-    update_interval = timedelta(hours=interval_hrs)
-
-    coordinator = VirtualPoolCareDataUpdateCoordinator(
-        hass, 
-        name=DOMAIN, 
-        update_interval=update_interval,
-        email=email,
-        password=password,
-        timeout=timeout
-    )
-    
-    # Don't schedule background refresh during setup to avoid race conditions
-    # Initialize coordinator with empty data first, then fetch device serial synchronously
-    coordinator.async_set_updated_data({})
-    
-    # We need to fetch device serial before creating entities
-    device_serial = None
-    _LOGGER.info("VirtualPoolCare: Fetching device serial from API...")
-    try:
-        await coordinator.async_request_refresh()
-        _LOGGER.debug("VirtualPoolCare: API call completed. Coordinator data keys: %s", 
-                     list(coordinator.data.keys()) if coordinator.data else "None")
-        
-        if coordinator.data and coordinator.data.get("blue_device_serial"):
-            device_serial = coordinator.data["blue_device_serial"]
-            _LOGGER.info("VirtualPoolCare: Retrieved device serial from API: %s", device_serial)
-        else:
-            if coordinator.data:
-                _LOGGER.error("VirtualPoolCare: API call succeeded but no 'blue_device_serial' in response. Available keys: %s", 
-                             list(coordinator.data.keys()))
-            else:
-                _LOGGER.error("VirtualPoolCare: API call completed but coordinator.data is None/empty")
-            _LOGGER.error("VirtualPoolCare: Failed to retrieve device serial from API. Cannot create entities.")
-            return
-    except Exception as e:
-        _LOGGER.error("VirtualPoolCare: Error fetching device serial: %s. Cannot create entities.", e)
-        return
-    
-    # Create initial entities with device serial - they will populate when data arrives
-    entities = []
-    # Start with common sensor keys that we expect to receive
-    expected_keys = {"temperature", "ph", "orp", "salinity"}  
-    
-    for key in expected_keys:
-        entities.append(VirtualPoolCareSensor(coordinator, key, device_serial))
-    
-    _LOGGER.debug("VirtualPoolCare: Created %d initial entities", len(entities))
-    
-    _LOGGER.debug("VirtualPoolCare: Adding %d entities to Home Assistant", len(entities))
-    async_add_entities(entities, update_before_add=False)
-
-    # Store entities for dynamic addition
-    hass.data.setdefault(f"{DOMAIN}_entities", []).extend(entities)
-
-    # Register a listener to add new entities dynamically if keys change
-    coordinator.async_add_listener(
-        lambda: _add_new_virtualpoolcare_entities(hass, coordinator, async_add_entities, device_serial)
-    )
-
 
 def _add_new_virtualpoolcare_entities(hass, coordinator, async_add_entities, device_serial=None):
     """Add entities if new keys appear in coordinator.data."""
